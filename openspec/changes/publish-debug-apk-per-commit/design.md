@@ -54,7 +54,7 @@
 
 6. **Serialize publishing with `concurrency: { group: debug-release, cancel-in-progress: false }`** on the `publish` job, the same as schulbuddy. This prevents interleaved asset deletion and upload.
 
-7. **Runner setup:** `ubuntu-latest`, `actions/checkout@v4`, `actions/setup-java@v4` (temurin, `21`), `android-actions/setup-android@v3`, `gradle/actions/setup-gradle@v4` for caching, and `sdkmanager "platforms;android-36" "build-tools;36.0.0"` before running `./gradlew :androidApp:assembleDebug`. Installing the compile SDK explicitly follows the existing schulbuddy workflow and avoids depending on Gradle to download a missing SDK package.
+7. **Runner setup:** `ubuntu-latest`, `actions/checkout@v4`, `actions/setup-java@v4` (temurin, `21`), `android-actions/setup-android@v3` with `packages: platform-tools`, `gradle/actions/setup-gradle@v4` for caching, and `sdkmanager "platforms;android-36" "build-tools;36.0.0"` before running `./gradlew :androidApp:assembleDebug`. Installing the compile SDK explicitly follows the existing schulbuddy workflow and avoids depending on Gradle to download a missing SDK package.
 
 ## Risks / Trade-offs
 
