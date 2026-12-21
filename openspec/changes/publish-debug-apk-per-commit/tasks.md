@@ -18,4 +18,4 @@
 ## 4. Integration check
 
 - [x] 4.1 After the repository owner has set `DEBUG_KEYSTORE_BASE64` and pushed this branch, check with `gh run list --workflow android-debug-apk.yml` that the run succeeded. With `gh release view debug --json tagName,isPrerelease,assets,name`, check that the release is a pre-release, has exactly one asset named `gutlog-debug-<timestamp>.apk`, and that its tag points to the pushed commit.
-- [ ] 4.2 Push a second commit, then check that the `debug` release still has exactly one APK, with the newer timestamp, and that the tag moved to the new commit.
+- [x] 4.2 Push a second commit, then check that the `debug` release still has exactly one APK, with the newer timestamp, and that the tag moved to the new commit.
