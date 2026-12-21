@@ -59,8 +59,13 @@ Each successful run MUST publish its APK to one GitHub pre-release with the tag 
 
 #### Scenario: Concurrent pushes
 
-- **WHEN** runs for several pushes finish at about the same time
-- **THEN** publications happen one after another, and the release ends up containing exactly one APK
+- **WHEN** several pushes finish while publishers are running, with no more than 100 publishers waiting
+- **THEN** all queued publications run one after another, and the release ends up containing exactly one APK
+
+#### Scenario: Publisher queue limit reached
+
+- **WHEN** more than 100 publisher jobs are waiting in the GitHub Actions concurrency queue
+- **THEN** GitHub cancels the excess publisher jobs while leaving the running publisher untouched
 
 ### Requirement: Describe the published build
 

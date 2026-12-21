@@ -34,7 +34,8 @@ Der UTC-Zeitstempel im Dateinamen entspricht der Commit-Zeit. Die Release wird
 bei jedem erfolgreichen Build aktualisiert; bei mehreren Branches ist der
 zuletzt fertiggestellte Build maßgeblich. Der feste Debug-Schlüssel erlaubt,
 eine neue APK als Update zu installieren, ohne die App zu deinstallieren oder
-lokale Einträge zu verlieren.
+lokale Einträge zu verlieren. GitHub Actions reiht bis zu 100
+Veröffentlichungen ein; weitere wartende Jobs werden von GitHub abgebrochen.
 
 Für die einmalige Einrichtung muss der Repository-Besitzer den lokalen
 Android-Debug-Schlüssel als GitHub-Repository-Secret hinterlegen. Falls noch

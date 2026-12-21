@@ -52,13 +52,14 @@
      4. Run `gh release edit debug --prerelease --latest=false --title ... --notes-file ...`.
    - Uploading before deleting means the release always has at least one APK. Deleting old assets is needed because timestamped names differ, so `--clobber` alone would keep adding files.
 
-6. **Serialize publishing with `concurrency: { group: debug-release, cancel-in-progress: false }`** on the `publish` job, the same as schulbuddy. This prevents interleaved asset deletion and upload.
+6. **Serialize publishing with `concurrency: { group: debug-release, cancel-in-progress: false, queue: max }`** on the `publish` job. This prevents interleaved asset deletion and upload while retaining up to 100 pending publishers instead of replacing the default single pending run. GitHub cancels additional publisher jobs when that 100-job queue is full.
 
 7. **Runner setup:** `ubuntu-latest`, `actions/checkout@v4`, `actions/setup-java@v4` (temurin, `21`), `android-actions/setup-android@v3` with `packages: platform-tools`, `gradle/actions/setup-gradle@v4` for caching, and `sdkmanager "platforms;android-36" "build-tools;36.0.0"` before running `chmod +x gradlew` and `./gradlew :androidApp:assembleDebug`. Installing the compile SDK explicitly follows the existing schulbuddy workflow and avoids depending on Gradle to download a missing SDK package.
 
 ## Risks / Trade-offs
 
 - **Last finished wins, not last pushed:** with several branches, the release shows whichever run publishes last, which may be an older commit or another branch. → Accepted, as in schulbuddy. The release notes name the branch and commit, so testers can tell which build they have.
+- **Concurrency queue is bounded:** GitHub Actions retains at most 100 pending publishers; additional pending jobs are canceled by GitHub. → Accepted as the platform limit; `queue: max` avoids dropping jobs under ordinary concurrent pushes.
 - **Force-moved tag:** `debug` is rewritten on every push, so local clones may report tag conflicts on `git fetch --tags`. → Document in `README.md` that `debug` is a moving tag.
 - **Keystore secret exposure:** the debug keystore uses well-known passwords and only signs debug builds. It isn't a release key. → It's still stored only as a secret and written outside the workspace (`~/.android`), so it can't be committed or uploaded as an artifact.
 - **Debug app is shareable from a public repo:** if the repository is public, anyone can download the debug APK. → Acceptable: the app has no backend and personal data stays on the device.

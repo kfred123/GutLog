@@ -8,7 +8,7 @@
 
 ## 2. Publish job
 
-- [x] 2.1 Add a `publish` job (`needs: build`, `permissions: contents: write`, `concurrency: { group: debug-release, cancel-in-progress: false }`) that downloads the APK artifact and writes release notes with the timestamp, branch (`github.ref_name`), full SHA, and the workflow run URL. Verify by reviewing that the build job keeps read-only permissions.
+- [x] 2.1 Add a `publish` job (`needs: build`, `permissions: contents: write`, `concurrency: { group: debug-release, cancel-in-progress: false, queue: max }`) that downloads the APK artifact and writes release notes with the timestamp, branch (`github.ref_name`), full SHA, and the workflow run URL. Verify by reviewing that the build job keeps read-only permissions.
 - [x] 2.2 Implement the rolling-release update with `gh`, as in design decision 5. If no `debug` release exists, create the pre-release with `--target "$GITHUB_SHA" --prerelease --latest=false`. Otherwise force-move `refs/tags/debug`, upload with `--clobber`, delete every other `*.apk` asset, and edit the title (`Debug build (<yyyy-MM-dd HH:mm> UTC)`) and notes. Verify that the script runs with `set -euo pipefail` and that the old-asset filter never deletes the newly uploaded file name.
 
 ## 3. Documentation
