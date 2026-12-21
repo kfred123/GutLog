@@ -25,6 +25,33 @@ Projekt in Android Studio öffnen oder das Debug-APK im Projektverzeichnis bauen
 .\gradlew.bat :androidApp:assembleDebug
 ```
 
+### Debug-APK aus GitHub-Releases
+
+Bei jedem Push auf einen Branch baut GitHub Actions die Debug-App und
+veröffentlicht sie als `gutlog-debug-<yyyyMMdd-HHmmss>.apk` in der
+[rollierenden Debug-Vorab-Release](https://github.com/kfred123/GutLog/releases/tag/debug).
+Der UTC-Zeitstempel im Dateinamen entspricht der Commit-Zeit. Die Release wird
+bei jedem erfolgreichen Build aktualisiert; bei mehreren Branches ist der
+zuletzt fertiggestellte Build maßgeblich. Der feste Debug-Schlüssel erlaubt,
+eine neue APK als Update zu installieren, ohne die App zu deinstallieren oder
+lokale Einträge zu verlieren. GitHub Actions reiht bis zu 100
+Veröffentlichungen ein; weitere wartende Jobs werden von GitHub abgebrochen.
+
+Für die einmalige Einrichtung muss der Repository-Besitzer den lokalen
+Android-Debug-Schlüssel als GitHub-Repository-Secret hinterlegen. Falls noch
+keiner existiert, zunächst einmal lokal `.\gradlew.bat :androidApp:assembleDebug`
+ausführen. Dann in PowerShell den folgenden Befehl ausführen und die Ausgabe
+direkt unter **Settings > Secrets and variables > Actions** als Repository-Secret
+`DEBUG_KEYSTORE_BASE64` speichern:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.android\debug.keystore"))
+```
+
+Den Base64-Wert nicht in den Quellcode einchecken oder in Chats teilen. Die
+`debug`-Release und ihr Git-Tag sind bewegliche Verweise und zeigen stets auf
+den zuletzt veröffentlichten Build.
+
 Domänen- und gemeinsame Tests auf dem Android-Host ausführen. Dieser gezielte Task
 vermeidet Apple-native Test-Tasks, die macOS benötigen:
 

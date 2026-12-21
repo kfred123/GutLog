@@ -1,0 +1,134 @@
+name: Android debug APK
+
+on:
+  push:
+    branches:
+      - '**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    outputs:
+      timestamp: ${{ steps.package-apk.outputs.timestamp }}
+      display_timestamp: ${{ steps.package-apk.outputs.display_timestamp }}
+      apk_name: ${{ steps.package-apk.outputs.apk_name }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure stable debug signing key
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DEBUG_KEYSTORE_BASE64" ]]; then
+            echo "::error::DEBUG_KEYSTORE_BASE64 secret is not configured"
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+
+      - name: Build and package timestamped APK
+        id: package-apk
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :androidApp:assembleDebug
+
+          timestamp="$(TZ=UTC git show -s --date=format-local:%Y%m%d-%H%M%S --format=%cd "$GITHUB_SHA")"
+          commit_epoch="$(git show -s --format=%ct "$GITHUB_SHA")"
+          display_timestamp="$(date -u -d "@$commit_epoch" '+%Y-%m-%d %H:%M')"
+          apk_name="gutlog-debug-${timestamp}.apk"
+          mkdir -p "$RUNNER_TEMP/debug-apk"
+          cp androidApp/build/outputs/apk/debug/androidApp-debug.apk "$RUNNER_TEMP/debug-apk/$apk_name"
+
+          {
+            echo "timestamp=$timestamp"
+            echo "display_timestamp=$display_timestamp"
+            echo "apk_name=$apk_name"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK for publishing
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: ${{ runner.temp }}/debug-apk/${{ steps.package-apk.outputs.apk_name }}
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish rolling debug release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: debug-release
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: debug-apk
+          path: ${{ runner.temp }}/debug-apk
+
+      - name: Publish timestamped APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GITHUB_SHA: ${{ github.sha }}
+          BUILD_BRANCH: ${{ github.ref_name }}
+          BUILD_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          APK_NAME: gutlog-debug-${{ needs.build.outputs.timestamp }}.apk
+          DISPLAY_TIMESTAMP: ${{ needs.build.outputs.display_timestamp }}
+        run: |
+          set -euo pipefail
+          apk_path="$RUNNER_TEMP/debug-apk/$APK_NAME"
+          notes="$RUNNER_TEMP/debug-release-notes.md"
+          printf 'Automatisch erstellte Debug-APK zum Installieren auf Android.\n\nZeitstempel: `%s UTC`\n\nBranch: `%s`\n\nCommit: `%s`\n\n[Build ansehen](%s)\n' \
+            "$DISPLAY_TIMESTAMP" "$BUILD_BRANCH" "$GITHUB_SHA" "$BUILD_URL" > "$notes"
+          title="Debug build ($DISPLAY_TIMESTAMP UTC)"
+
+          if gh release view debug >/dev/null 2>&1; then
+            gh api --method PATCH "repos/$GH_REPO/git/refs/tags/debug" \
+              -f sha="$GITHUB_SHA" -F force=true
+            gh release upload debug "$apk_path" --clobber
+
+            existing_assets="$(gh release view debug --json assets --jq '.assets[].name')"
+            if [[ -n "$existing_assets" ]]; then
+              while IFS= read -r asset; do
+                if [[ "$asset" == *.apk && "$asset" != "$APK_NAME" ]]; then
+                  gh release delete-asset debug "$asset" --yes
+                fi
+              done <<< "$existing_assets"
+            fi
+
+            gh release edit debug --prerelease --latest=false \
+              --title "$title" --notes-file "$notes"
+          else
+            gh release create debug "$apk_path" --target "$GITHUB_SHA" \
+              --prerelease --latest=false --title "$title" --notes-file "$notes"
+          fi
