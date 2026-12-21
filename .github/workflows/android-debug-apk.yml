@@ -54,6 +54,7 @@ jobs:
         id: package-apk
         run: |
           set -euo pipefail
+          chmod +x gradlew
           ./gradlew :androidApp:assembleDebug
 
           timestamp="$(TZ=UTC git show -s --date=format-local:%Y%m%d-%H%M%S --format=%cd "$GITHUB_SHA")"
